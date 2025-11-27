@@ -4,6 +4,7 @@ import connectDB from "./src/configs/db.js";
 import cookieParser from "cookie-parser";
 import cors from "cors";
 import authRouter from "./src/routes/auth.routes.js";
+import UserRouter from "./src/routes/user.routes.js";
 
 dotenv.config();
 
@@ -19,6 +20,7 @@ app.use(cors({ origin: FRONTEND_ORIGIN, credentials: true }));
 
 // routes
 app.use("/api/auth", authRouter);
+app.use("/api/user",UserRouter)
 
 const port = process.env.PORT || 8000;
 

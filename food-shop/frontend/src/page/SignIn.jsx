@@ -8,6 +8,8 @@ import axios from "axios";
 import { GoogleAuthProvider, signInWithPopup } from 'firebase/auth';
 import { auth } from '../../firebase';
 import { ClipLoader } from "react-spinners";
+import { useDispatch } from "react-redux";
+import { setUserData } from "../redux/userSlice";
 
 
 
@@ -22,6 +24,7 @@ function SignIn() {
   const [password, setpassword]= useState("");
   const [err, seterr]=useState('');
   const [loading , setloading]= useState(false);
+  const dispatch = useDispatch();
   
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -38,7 +41,7 @@ function SignIn() {
         },
         { withCredentials: true }
       );
-      console.log(result);
+  dispatch(setUserData(result.data))
       seterr('');
       setloading(false);
     } catch (error) {
@@ -60,12 +63,13 @@ function SignIn() {
       const data = await axios.post(
         `${serverurl}/api/auth/google-auth`,
         {
+          fullName: result.user.displayName,
           email: result.user.email,
         },
         { withCredentials: true }
       );
 
-      console.log(data);
+      dispatch(setUserData(data.data))
     }
      catch (err) {
       console.error('Google sign-in failed', err);

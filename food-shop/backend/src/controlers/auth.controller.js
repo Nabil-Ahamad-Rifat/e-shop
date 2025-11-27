@@ -31,7 +31,7 @@ export const signUP = async (req, res) => {
       mobile,
       role,
     });
-    const token = gentoken(newUser._id);
+    const token = await gentoken(newUser._id);
     res.cookie("token", token, {
       httpOnly: true,
       secure: false,
@@ -39,9 +39,8 @@ export const signUP = async (req, res) => {
       maxAge: 30 * 24 * 60 * 60 * 1000,
     });
 
-    res
-      .status(201)
-      .json({ message: `User created successfully: ${newUser.fullName}` });
+    // also return token in response body so frontend can store it (e.g. localStorage) if cookies are blocked
+    res.status(201).json({ message: `User created successfully: ${newUser.fullName}`, token });
   } catch (error) {
     res
       .status(500)
@@ -63,7 +62,7 @@ export const signIN = async (req, res) => {
       return res.status(400).json({ message: "Invalid credentials" });
     }
 
-    const token = gentoken(foundUser._id);
+  const token = await gentoken(foundUser._id);
     res.cookie("token", token, {
       httpOnly: true,
       secure: false,
@@ -71,9 +70,11 @@ export const signIN = async (req, res) => {
       maxAge: 30 * 24 * 60 * 60 * 1000,
     });
 
+    // return token in response body to support clients that prefer storing token in Authorization header
     res.status(200).json({
       message: `User logged in successfully: ${foundUser.fullName}`,
       user: foundUser,
+      token,
     });
   } catch (error) {
     res
@@ -164,18 +165,27 @@ export const resetpasword = async (req,res) => {
   }
 };
 //==================== google auth ==================//
-export const googleAuth = async(req,res)=>{
+export const googleAuth = async (req, res) => {
   try {
-    const {fullName,email,mobile} = req.body;
-    const user= await User.findOne({email});
-    if(!user){
-      const newuser= await User.create({
-        fullName,
+    const { fullName, email, mobile } = req.body;
+    let user = await User.findOne({ email });
+
+    if (!user) {
+      // create a user for Google auth with sensible defaults for required fields
+      // generate a random password (hashed) because password is required by schema
+      const randomPass = Math.random().toString(36).slice(-12);
+      const hashed = await bcrypt.hash(randomPass, 10);
+      // Provide a placeholder mobile that satisfies schema validation.
+      // The user can update this later via profile or password reset flows.
+      user = await User.create({
+        fullName: fullName || email.split('@')[0],
         email,
-        mobile
-      })
+        mobile: mobile || '00000000000',
+        password: hashed,
+      });
     }
-    const token = gentoken(newUser._id);
+
+    const token = await gentoken(user._id);
     res.cookie("token", token, {
       httpOnly: true,
       secure: false,
@@ -183,12 +193,10 @@ export const googleAuth = async(req,res)=>{
       maxAge: 30 * 24 * 60 * 60 * 1000,
     });
 
-    res.status(201).json({ message: `User created successfully: ${newUser.fullName}` });
-      
+    // return the user object (without password) and token
+    const userToReturn = await User.findById(user._id).select("-password");
+    return res.status(200).json({ message: "Google auth successful", user: userToReturn, token });
   } catch (error) {
-    res
-      .status(500)
-      .json({ message: `google auth error : ${error.message || error}` });
-
+    res.status(500).json({ message: `google auth error : ${error.message || error}` });
   }
-}
+};
